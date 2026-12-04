@@ -31,19 +31,47 @@ include { APA_ANALYSIS } from './modules/apa_analysis'
 include { MULTIQC } from './modules/multiqc'
 
 // ------------------------------------------------------------------------------------------
+// Lectura de FASTQ desde una carpeta: <prefijo>_1.fq.gz / <prefijo>_2.fq.gz (tambien .fastq.gz)
+// Un pool por ejecucion = un unico par en la carpeta.
+// ------------------------------------------------------------------------------------------
+def getReadPairs(String folder) {
+    def dir = file(folder, checkIfExists: true)
+    if (!dir.isDirectory()) {
+        error "--reads debe ser una carpeta con los FASTQ (*_1 y *_2), no un fichero ni un patron: ${folder}"
+    }
+
+    def r1_files = dir.listFiles().findAll { f -> f.name ==~ /.+_1\.(fq|fastq)\.gz/ }.sort()
+    if (r1_files.isEmpty()) {
+        error "No hay ningun *_1.fq.gz / *_1.fastq.gz en ${folder}"
+    }
+    if (r1_files.size() > 1) {
+        error "Un pool por ejecucion: hay ${r1_files.size()} pares en ${folder} (${r1_files*.name.join(', ')}). Deja solo uno en la carpeta."
+    }
+
+    def pairs = []
+    for (r1 in r1_files) {
+        def r2 = r1.resolveSibling(r1.name.replaceFirst(/_1\.(fq|fastq)\.gz$/, '_2.$1.gz'))
+        if (!r2.exists()) {
+            error "Falta el R2 de ${r1.name}: se esperaba ${r2.name} en ${folder}"
+        }
+        pairs << tuple(r1.name.replaceFirst(/_1\.(fq|fastq)\.gz$/, ''), r1, r2)
+    }
+    return pairs
+}
+
+// ------------------------------------------------------------------------------------------
 // Workflow
 // ------------------------------------------------------------------------------------------
 workflow {
     barcodes = file(params.barcodes, checkIfExists: true)
     index    = file(params.star_index, checkIfExists: true)
     fasta    = file(params.genome_fasta, checkIfExists: true)
-    fai      = file(params.genome_fai ?: "${params.genome_fasta}.fai", checkIfExists: true)
+    fai      = file("${params.genome_fasta}.fai", checkIfExists: true)
     sizes    = file(params.genome_sizes, checkIfExists: true)
     gtf      = file(params.lapa_gtf, checkIfExists: true)
-    gtf_names = file(params.gtf_names ?: params.lapa_gtf, checkIfExists: true)
 
-    // un unico pool: <prefijo>_1.fq.gz / <prefijo>_2.fq.gz
-    reads = Channel.fromFilePairs(params.reads, checkIfExists: true).map { id, f -> tuple(id, f[0], f[1]) }
+    // --reads: CARPETA con el par de FASTQ del pool (ver getReadPairs)
+    reads = Channel.fromList(getReadPairs(params.reads))
 
     ADAPTER_TRIM(reads)
     DEMULTIPLEX(ADAPTER_TRIM.out.reads, barcodes)
@@ -63,13 +91,13 @@ workflow {
     lapa_in = DEDUP.out.bam
         .toSortedList { a, b -> a[0] <=> b[0] }
         .map { l ->
-            def ds = l.collect { params.lapa_dataset == 'single' ? params.pool_name : it[0].replaceFirst(/^R\d+_/, '') }
+            def ds = l.collect { params.lapa_dataset == 'single' ? 'pool' : it[0].replaceFirst(/^R\d+_/, '') }
             tuple(l.collect { it[0] }, ds, l.collect { it[1] }, l.collect { it[2] })
         }
 
     LAPA(lapa_in, fasta, fai, gtf, sizes)
     if (params.apa_analysis) {
-        APA_ANALYSIS(LAPA.out.clusters, LAPA.out.counts, LAPA.out.usage, gtf_names)
+        APA_ANALYSIS(LAPA.out.clusters, LAPA.out.counts, LAPA.out.usage, gtf)
     }
 
     MULTIQC(

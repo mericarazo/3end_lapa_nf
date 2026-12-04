@@ -11,12 +11,12 @@ process APA_ANALYSIS {
     path gtf
 
     output:
-    path "${params.pool_name}.*"
+    path "${params.treatment}_vs_${params.control}.*"
 
     script:
     def extra = params.require_detected_all ? '--require-detected-all' : ''
     """
-    apa_analysis.py \\
+    diffapa_analysis.py \\
         --clusters ${clusters} \\
         --counts ${counts} \\
         --usage ${usage} \\
@@ -28,6 +28,6 @@ process APA_ANALYSIS {
         --padj ${params.padj} \\
         --delta ${params.delta} \\
         --highlight '${params.highlight}' \\
-        --outprefix ${params.pool_name} ${extra}
+        --outprefix ${params.treatment}_vs_${params.control} ${extra}
     """
 }

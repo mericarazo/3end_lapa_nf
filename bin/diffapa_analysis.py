@@ -94,7 +94,7 @@ def main():
     case_cols = [c for c in samples if a.case in c]
     ctrl_cols = [c for c in samples if a.control in c]
     if not case_cols or not ctrl_cols:
-        sys.exit(f"No encuentro muestras *_{a.case} / *_{a.control} en las columnas: {samples}")
+        sys.exit(f"No encuentro muestras con {a.case} / {a.control} en las columnas: {samples}")
     print(f"case ({a.case}): {case_cols}\ncontrol ({a.control}): {ctrl_cols}", file=sys.stderr)
     case_u = [c + "_usage" for c in case_cols]
     ctrl_u = [c + "_usage" for c in ctrl_cols]
