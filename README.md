@@ -50,6 +50,8 @@ Se han creado los contenedores de docker necesarios para poder trabajar con este
 
 - Los nombres del FASTA de barcodes son los nombres de muestra (`R1_NT`, `R2_TDP43`, …).
   La condición debe estar incluida en el nombre de las muestras; `--treatment` y `--control` deben coincidir con ella.
+- `--reads` es una **carpeta** que contiene el par de FASTQ del pool: `<prefijo>_1.fq.gz` y `<prefijo>_2.fq.gz`
+  (también vale `.fastq.gz`). Si falta el `_2` o hay más de un par, el pipeline se para con un mensaje.
 - Un pool por ejecución.
 
 ## Salidas (`--outdir`)
